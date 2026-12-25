@@ -1,0 +1,45 @@
+name: Build Android APK
+on:
+  push:
+    branches: [main]
+    paths: ['index.html', 'android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Bundle the game and three.js for offline play
+        run: |
+          A=android/app/src/main/assets
+          mkdir -p $A/lib
+          cp index.html $A/index.html
+          curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js -o $A/lib/three.min.js
+          for f in shaders/CopyShader.js shaders/LuminosityHighPassShader.js postprocessing/EffectComposer.js postprocessing/RenderPass.js postprocessing/ShaderPass.js postprocessing/UnrealBloomPass.js; do
+            curl -fsSL https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/$f -o $A/lib/$(basename $f)
+          done
+          sed -i -e 's#https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js#lib/three.min.js#' \
+                 -e 's#https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/[a-z]*/#lib/#g' $A/index.html
+          grep -c 'src="lib/' $A/index.html
+          ! grep -q 'cdn' $A/index.html
+      - name: Build signed APK
+        run: gradle -p android assembleRelease --no-daemon
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk LittleTownAdventure.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: LittleTownAdventure-apk, path: LittleTownAdventure.apk }
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Little Town Adventure 1.0.${{ github.run_number }}
+          body: |
+            Android app of Little Town Adventure (小镇冒险). Download LittleTownAdventure.apk on your phone and open it to install.
+            Works offline. Pronunciation uses your phone's Chinese text-to-speech voice.
+          files: LittleTownAdventure.apk
+          make_latest: true

@@ -1,0 +1,23 @@
+plugins { id 'com.android.application' }
+def run = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+android {
+    namespace 'com.littletown.adventure'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.littletown.adventure'
+        minSdk 24
+        targetSdk 34
+        versionCode run
+        versionName "1.0.$run"
+    }
+    signingConfigs {
+        release {
+            storeFile file('littletown.keystore')
+            storePassword 'littletown'
+            keyAlias 'littletown'
+            keyPassword 'littletown'
+        }
+    }
+    buildTypes { release { minifyEnabled false; signingConfig signingConfigs.release } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
